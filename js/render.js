@@ -51,7 +51,10 @@ function selectSubtopic(slideEl, subId, opts = {}) {
   Progress.markSub(slide.id, subId);
   const sel = slideEl.querySelector('button.sub[data-sub="' + subId + '"]');
   if (sel) sel.classList.add('is-seen');
-  slideEl.querySelector('.panel').innerHTML = sub.html;
+  closeTermPopover(false);
+  const panelEl = slideEl.querySelector('.panel');
+  panelEl.innerHTML = sub.html;
+  highlightTerms(panelEl);
   if (opts.user) history.replaceState(null, '', '#slide-' + slideEl.dataset.n + '-' + subId);
 }
 
@@ -130,6 +133,7 @@ function renderSlide(slide, index, subId) {
   if (hasConcept) {
     const aside = el('aside', 'concept', '<h3>Concepto</h3>');
     aside.append(el('p', '', slide.concept));
+    highlightTerms(aside);
     colLeft.append(aside);
     if (fig) colLeft.append(fig);
     colRight.append(menu, panel);

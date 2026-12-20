@@ -387,3 +387,101 @@ test('JSON corrupto en localStorage se ignora', async ({ page }) => {
   await expect(page.locator('a.toc-link')).toHaveCount(8);
   expect(errors).toEqual([]);
 });
+
+// ---------- Interactividad · Task 3: glosario ----------
+test('el resaltado de términos no altera el texto ni toca enlaces o encabezados', async ({ page }) => {
+  await open(page, '#slide-0');
+  const r = await page.evaluate(() => {
+    const bad = [];
+    let terms = 0;
+    for (const s of SLIDES.filter(s => s.subtopics)) {
+      for (const t of s.subtopics) {
+        const a = document.createElement('div'); a.innerHTML = t.html;
+        const b = document.createElement('div'); b.innerHTML = t.html;
+        highlightTerms(b);
+        terms += b.querySelectorAll('button.term').length;
+        if (a.textContent !== b.textContent) bad.push(s.id + '/' + t.id + ': texto distinto');
+        if (b.querySelector('a .term, th .term, button button')) bad.push(s.id + '/' + t.id + ': término en lugar prohibido');
+      }
+    }
+    return { bad, terms };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.terms).toBeGreaterThan(5);
+});
+
+test('términos resaltados en el panel', async ({ page }) => {
+  await open(page, '#slide-3-s');
+  await expect(page.locator('.panel button.term[data-term=adn]')).toHaveCount(1);
+  await expect(page.locator('.panel button.term[data-term=cromatidas]')).toHaveCount(1);
+});
+
+test('clic en un término abre su definición y Esc la cierra devolviendo el foco', async ({ page }) => {
+  await open(page, '#slide-4-metafase');
+  const term = page.locator('button.term[data-term=cinetocoro]');
+  await term.click();
+  const pop = page.locator('#term-pop');
+  await expect(pop).toBeVisible();
+  await expect(pop).toContainText('Cinetocoro');
+  await expect(pop).toContainText('Estructura proteica del cromosoma');
+  await expect(pop).toHaveAttribute('role', 'dialog');
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(term).toBeFocused();
+});
+
+test('clic fuera cierra; abrir otro término reemplaza al anterior', async ({ page }) => {
+  await open(page, '#slide-3-s');
+  await page.locator('button.term[data-term=adn]').click();
+  await expect(page.locator('#term-pop')).toContainText('Ácido desoxirribonucleico');
+  await page.locator('button.term[data-term=cromatidas]').click();
+  await expect(page.locator('#term-pop')).toHaveCount(1);
+  await expect(page.locator('#term-pop')).toContainText('Copias idénticas');
+  await page.locator('.slide-title').click();
+  await expect(page.locator('#term-pop')).toHaveCount(0);
+});
+
+test('cambiar de subtema o de diapositiva cierra la definición', async ({ page }) => {
+  await open(page, '#slide-3-s');
+  await page.locator('button.term[data-term=adn]').click();
+  await page.locator('button.sub', { hasText: 'Fase G2' }).click();
+  await expect(page.locator('#term-pop')).toHaveCount(0);
+  await page.locator('button.sub', { hasText: 'Fase S' }).click();
+  await page.locator('button.term[data-term=adn]').click();
+  await page.evaluate(() => { location.hash = '#slide-2'; });
+  await expect(page.locator('#term-pop')).toHaveCount(0);
+});
+
+test('la definición queda dentro del viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await open(page, '#slide-3-s');
+  const terms = page.locator('.panel button.term');
+  const n = await terms.count();
+  for (const i of [0, n - 1]) {
+    await terms.nth(i).click();
+    const b = await box(page, '#term-pop');
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(1024);
+    expect(b.y + b.height).toBeLessThanOrEqual(600);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('sin términos en glosario y bibliografía; tabla de ciclinas sin términos en th', async ({ page }) => {
+  for (const h of ['#slide-8', '#slide-9']) {
+    await open(page, h);
+    await expect(page.locator('button.term')).toHaveCount(0);
+  }
+  await open(page, '#slide-6');
+  await expect(page.locator('th button.term')).toHaveCount(0);
+  await expect(page.locator('td button.term').first()).toBeVisible();
+});
+
+test('la tabla del glosario se genera desde GLOSSARY', async ({ page }) => {
+  await open(page, '#slide-8');
+  const g = await page.evaluate(() => GLOSSARY.map(x => x.label));
+  expect(g.length).toBe(8);
+  const rows = await page.locator('.panel tbody tr td:first-child').allTextContents();
+  expect(rows).toEqual(g);
+});

@@ -1,4 +1,17 @@
 // Contenido de la presentación (texto tomado del documento de clase).
+// Glosario: una sola fuente para la tabla del glosario y para los términos resaltados.
+// re = patrón (texto fuente de RegExp) con que se reconoce el término en los textos.
+const GLOSSARY = [
+  { key: 'adn', label: 'ADN', re: '\\bADN\\b', def: 'Ácido desoxirribonucleico; molécula que almacena la información genética.' },
+  { key: 'cromatidas', label: 'Cromátidas hermanas', re: '[Cc]romátidas? hermanas?', def: 'Copias idénticas de un cromosoma duplicado, unidas hasta la anafase.' },
+  { key: 'cinetocoro', label: 'Cinetocoro', re: '[Cc]inetocoros?', def: 'Estructura proteica del cromosoma donde se unen los microtúbulos del huso.' },
+  { key: 'cdk', label: 'CDK', re: '\\bCDKs?\\b', def: 'Quinasa dependiente de ciclina; fosforila proteínas reguladoras.' },
+  { key: 'cki', label: 'CKI', re: '\\bCKIs?\\b', def: 'Inhibidor de CDK; reduce la actividad de complejos ciclina–CDK.' },
+  { key: 'mpf', label: 'MPF', re: '\\bMPF\\b', def: 'Complejo ciclina B–CDK1 que promueve la entrada en mitosis.' },
+  { key: 'aneuploidia', label: 'Aneuploidía', re: '[Aa]neuploidía', def: 'Número anormal de cromosomas en una célula.' },
+  { key: 'apoptosis', label: 'Apoptosis', re: '[Aa]poptosis', def: 'Proceso regulado de muerte celular.' }
+];
+
 // Slide = { id, type, title, concept?, image?, subtopics? }
 // Subtopic = { id, label, html, image? }
 const SLIDES = [
@@ -84,7 +97,7 @@ const SLIDES = [
 
   {
     id: 'glosario', type: 'glossary', title: '7. Glosario breve',
-    html: '<table><thead><tr><th>Término</th><th>Definición</th></tr></thead><tbody><tr><td>ADN</td><td>Ácido desoxirribonucleico; molécula que almacena la información genética.</td></tr><tr><td>Cromátidas hermanas</td><td>Copias idénticas de un cromosoma duplicado, unidas hasta la anafase.</td></tr><tr><td>Cinetocoro</td><td>Estructura proteica del cromosoma donde se unen los microtúbulos del huso.</td></tr><tr><td>CDK</td><td>Quinasa dependiente de ciclina; fosforila proteínas reguladoras.</td></tr><tr><td>CKI</td><td>Inhibidor de CDK; reduce la actividad de complejos ciclina–CDK.</td></tr><tr><td>MPF</td><td>Complejo ciclina B–CDK1 que promueve la entrada en mitosis.</td></tr><tr><td>Aneuploidía</td><td>Número anormal de cromosomas en una célula.</td></tr><tr><td>Apoptosis</td><td>Proceso regulado de muerte celular.</td></tr></tbody></table>'
+    html: '<table><thead><tr><th>Término</th><th>Definición</th></tr></thead><tbody>' + GLOSSARY.map(g => '<tr><td>' + g.label + '</td><td>' + g.def + '</td></tr>').join('') + '</tbody></table>'
   },
 
   {

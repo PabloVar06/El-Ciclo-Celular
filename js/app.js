@@ -40,6 +40,7 @@
     if (!/^#slide-\d+(-[a-z0-9-]+)?$/.test(location.hash) || Number(/\d+/.exec(location.hash)[0]) !== n) {
       history.replaceState(null, '', '#slide-' + n);
     }
+    closeTermPopover(false);
     Progress.markSlide(SLIDES[n].id);
     deck.replaceChildren(renderSlide(SLIDES[n], n, sub));
     updateProgressUI();
