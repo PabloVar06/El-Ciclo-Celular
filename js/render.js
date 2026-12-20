@@ -43,6 +43,9 @@ function tocProgress(slide) {
 function selectSubtopic(slideEl, subId, opts = {}) {
   const slide = SLIDES.find(s => s.id === slideEl.dataset.id);
   const sub = slide.subtopics.find(t => t.id === subId);
+  const prevBtn = slideEl.querySelector('button.sub[aria-selected="true"]');
+  const prevIdx = prevBtn ? slide.subtopics.findIndex(t => t.id === prevBtn.dataset.sub) : -1;
+  const newIdx = slide.subtopics.indexOf(sub);
   slideEl.querySelectorAll('button.sub').forEach(b => {
     const on = b.dataset.sub === subId;
     b.setAttribute('aria-selected', String(on));
@@ -55,6 +58,15 @@ function selectSubtopic(slideEl, subId, opts = {}) {
   const panelEl = slideEl.querySelector('.panel');
   panelEl.innerHTML = sub.html;
   highlightTerms(panelEl);
+  panelEl.scrollTop = 0;
+  if (sub.color) slideEl.style.setProperty('--phase', sub.color); else slideEl.style.removeProperty('--phase');
+  if (prevIdx >= 0 && prevIdx !== newIdx) {
+    // reinicia la animación del panel con la dirección del cambio
+    panelEl.removeAttribute('data-dir');
+    void panelEl.offsetWidth;
+    panelEl.dataset.dir = newIdx > prevIdx ? 'next' : 'prev';
+    panelEl.dataset.swap = String((Number(panelEl.dataset.swap) || 0) + 1);
+  }
   if (opts.user) history.replaceState(null, '', '#slide-' + slideEl.dataset.n + '-' + subId);
 }
 

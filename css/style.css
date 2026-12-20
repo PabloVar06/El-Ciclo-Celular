@@ -91,11 +91,11 @@ svg.cycle.is-animating a.phase { animation: phase-in .55s cubic-bezier(.2, .8, .
   transition: background .15s, color .15s, border-color .15s;
 }
 .sub:hover { border-color: var(--accent); }
-.sub[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+.sub[aria-selected="true"] { background: var(--phase, var(--accent)); border-color: var(--phase, var(--accent)); color: #fff; font-weight: 500; }
 
 /* panel */
 .panel {
-  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px;
+  background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--phase, var(--accent)); border-radius: 10px; padding: 14px 20px;
   overflow-y: auto; min-height: 0; grid-area: panel; animation: fade .15s ease;
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -175,3 +175,29 @@ button.term:hover, button.term[aria-expanded="true"] { background: #d7ecf2; }
 .term-pop-title { font-family: "Space Grotesk", system-ui, sans-serif; color: var(--accent-2); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #term-pop { animation: none; } }
+
+/* ---------- efectos y transiciones ---------- */
+.sub, #controls button, .btn, .btn-ghost, .toc a { transition: transform .15s ease, box-shadow .15s ease, background .15s, color .15s, border-color .15s; }
+.sub:not([aria-selected="true"]):hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(20, 48, 31, .18); border-color: var(--phase, var(--accent)); }
+.sub:active, #controls button:active:not(:disabled), .btn:active { transform: scale(.96); }
+#controls button:hover:not(:disabled), .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(20, 48, 31, .2); }
+.toc a:hover { transform: translateX(4px); box-shadow: 0 4px 12px rgba(20, 48, 31, .12); }
+.sub[aria-selected="true"] { box-shadow: 0 3px 10px rgba(20, 48, 31, .25); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slide[data-dir="next"] { animation: slide-next .34s cubic-bezier(.2, .8, .2, 1) both; }
+  .slide[data-dir="prev"] { animation: slide-prev .34s cubic-bezier(.2, .8, .2, 1) both; }
+  .panel[data-dir="next"] { animation: panel-next .34s cubic-bezier(.2, .8, .2, 1) both; }
+  .panel[data-dir="prev"] { animation: panel-prev .34s cubic-bezier(.2, .8, .2, 1) both; }
+  a.btn { animation: btn-pulse 2.6s ease-in-out infinite; }
+  a.btn:hover { animation: none; }
+}
+@keyframes slide-next { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+@keyframes slide-prev { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+@keyframes panel-next { from { opacity: 0; transform: translateX(28px); box-shadow: 0 0 0 4px rgba(20, 48, 31, .15); } to { opacity: 1; transform: none; box-shadow: 0 0 0 0 rgba(20, 48, 31, 0); } }
+@keyframes panel-prev { from { opacity: 0; transform: translateX(-28px); box-shadow: 0 0 0 4px rgba(20, 48, 31, .15); } to { opacity: 1; transform: none; box-shadow: 0 0 0 0 rgba(20, 48, 31, 0); } }
+@keyframes btn-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31, 122, 92, .45); } 50% { box-shadow: 0 0 0 10px rgba(31, 122, 92, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .slide, .panel, a.btn { animation: none !important; }
+  .sub, #controls button, .btn, .btn-ghost, .toc a, #progress-bar span, #progress-dots button { transition: none !important; }
+}

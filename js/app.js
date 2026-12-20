@@ -35,6 +35,8 @@
   }
   const parse = hash => parseHash(hash).n;
 
+  let prevN = null;
+
   function show() {
     const { n, sub } = parseHash(location.hash);
     if (!/^#slide-\d+(-[a-z0-9-]+)?$/.test(location.hash) || Number(/\d+/.exec(location.hash)[0]) !== n) {
@@ -42,7 +44,10 @@
     }
     closeTermPopover(false);
     Progress.markSlide(SLIDES[n].id);
-    deck.replaceChildren(renderSlide(SLIDES[n], n, sub));
+    const slideEl = renderSlide(SLIDES[n], n, sub);
+    if (prevN !== null && prevN !== n) slideEl.dataset.dir = n > prevN ? 'next' : 'prev';
+    prevN = n;
+    deck.replaceChildren(slideEl);
     updateProgressUI();
     document.getElementById('counter').textContent = (n + 1) + ' / ' + SLIDES.length;
     document.getElementById('prev').disabled = n === 0;

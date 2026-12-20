@@ -562,3 +562,68 @@ for (const [w, h] of [[1280, 720], [1024, 600], [800, 900]]) {
     expect(btn.y + btn.height).toBeLessThanOrEqual(h - FOOT + 1);
   });
 }
+
+// ---------- Interactividad · Task 5: transiciones y efectos ----------
+const anim = (page, sel) => page.locator(sel).first().evaluate(e => getComputedStyle(e).animationName);
+
+test('la diapositiva entra con dirección y animación', async ({ page }) => {
+  await open(page, '#slide-2');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.slide[data-dir=next]')).toBeVisible();
+  expect(await anim(page, '.slide')).not.toBe('none');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.slide[data-dir=prev]')).toBeVisible();
+  expect(await anim(page, '.slide')).not.toBe('none');
+});
+
+test('con reducción de movimiento no hay animaciones', async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } });
+  const p = await ctx.newPage();
+  await p.goto(URL + '#slide-2');
+  await p.keyboard.press('ArrowRight');
+  await p.locator('button.sub').nth(1).click();
+  expect(await anim(p, '.slide')).toBe('none');
+  expect(await anim(p, '.panel')).toBe('none');
+  expect(await p.locator('button.sub').first().evaluate(b => getComputedStyle(b).transitionDuration)).toMatch(/^0s/);
+  await ctx.close();
+});
+
+test('el panel cambia con dirección y reinicia la animación', async ({ page }) => {
+  await open(page, '#slide-3');
+  const panel = page.locator('.panel');
+  await page.locator('button.sub', { hasText: 'Fase S' }).click();
+  await expect(panel).toHaveAttribute('data-dir', 'next');
+  const swap1 = await panel.getAttribute('data-swap');
+  expect(await anim(page, '.panel')).not.toBe('none');
+  await page.locator('button.sub', { hasText: 'Fase G1' }).click();
+  await expect(panel).toHaveAttribute('data-dir', 'prev');
+  expect(await panel.getAttribute('data-swap')).not.toBe(swap1);
+});
+
+test('el panel vuelve arriba al cambiar de subtema', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 480 });
+  await open(page, '#slide-3');
+  const scrollable = await page.locator('.panel').evaluate(p => { p.scrollTop = 999; return p.scrollHeight > p.clientHeight && p.scrollTop > 0; });
+  expect(scrollable).toBe(true);
+  await page.locator('button.sub', { hasText: 'Fase S' }).click();
+  expect(await page.locator('.panel').evaluate(p => p.scrollTop)).toBe(0);
+});
+
+test('color de fase en el botón activo y el borde del panel', async ({ page }) => {
+  await open(page, '#slide-3-g2');
+  expect(await page.locator('.panel').evaluate(p => getComputedStyle(p).getPropertyValue('--phase').trim())).toBe('#c2410c');
+  expect(await page.locator('.panel').evaluate(p => getComputedStyle(p).borderTopColor)).toBe('rgb(194, 65, 12)');
+  expect(await selectedSub(page).evaluate(b => getComputedStyle(b).backgroundColor)).toBe('rgb(194, 65, 12)');
+  await open(page, '#slide-4');
+  expect(await page.locator('.panel').evaluate(p => getComputedStyle(p).borderTopColor)).toBe('rgb(3, 105, 161)');
+});
+
+test('efectos de botones: elevación al pasar el cursor y pulso en Comenzar', async ({ page }) => {
+  await open(page, '#slide-4');
+  const sub = page.locator('button.sub[aria-selected=false]').first();
+  const rest = await sub.evaluate(b => getComputedStyle(b).transform + '|' + getComputedStyle(b).boxShadow);
+  await sub.hover();
+  await expect.poll(() => sub.evaluate(b => getComputedStyle(b).transform + '|' + getComputedStyle(b).boxShadow)).not.toBe(rest);
+  await open(page, '#slide-0');
+  expect(await anim(page, 'a.btn')).not.toBe('none');
+});

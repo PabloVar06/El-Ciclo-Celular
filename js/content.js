@@ -105,3 +105,12 @@ const SLIDES = [
     html: '<ul><li>Koliopoulos, M. G., &amp; Alfieri, C. (2022). Cell cycle regulation by complex nanomachines. <em>The FEBS Journal, 289</em>(17), 5100–5120. <a href="https://doi.org/10.1111/febs.16082" target="_blank" rel="noopener">https://doi.org/10.1111/febs.16082</a></li><li>Matthews, H. K., Bertoli, C., &amp; de Bruin, R. A. M. (2022). Cell cycle control in cancer. <em>Nature Reviews Molecular Cell Biology, 23</em>, 74–88. <a href="https://doi.org/10.1038/s41580-021-00404-3" target="_blank" rel="noopener">https://doi.org/10.1038/s41580-021-00404-3</a></li><li>Vermeulen, K., Van Bockstaele, D. R., &amp; Berneman, Z. N. (2003). The cell cycle: A review of regulation, deregulation and therapeutic targets in cancer. <em>Cell Proliferation, 36</em>(3), 131–149. <a href="https://doi.org/10.1046/j.1365-2184.2003.00266.x" target="_blank" rel="noopener">https://doi.org/10.1046/j.1365-2184.2003.00266.x</a></li><li>Diapositivas de la clase.</li></ul>'
   }
 ];
+
+// Color de fase por subtema (se usa en botón activo y borde del panel).
+(function () {
+  const C = { g1: '#7c3aed', s: '#955d07', g2: '#c2410c', m: '#0369a1', g0: '#6d6a9c' };
+  const paint = (slideId, fn) => SLIDES.find(s => s.id === slideId).subtopics.forEach(t => { const c = fn(t.id); if (c) t.color = c; });
+  paint('interfase', id => C[id]);
+  paint('fase-m', () => C.m);
+  paint('concepto', id => ({ 'fase-m': C.m, g0: C.g0, 'estado-g0': C.g0 })[id]);
+})();
