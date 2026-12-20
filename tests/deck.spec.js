@@ -1,0 +1,168 @@
+const { test, expect } = require('playwright/test');
+const path = require('path');
+const fs = require('fs');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const ROOT = path.resolve(__dirname, '..');
+
+const ORDER = ['portada','indice','concepto','interfase','fase-m','checkpoints','regulacion','integracion','glosario','bibliografia'];
+const SUBS = { concepto: 4, interfase: 3, 'fase-m': 5, checkpoints: 4, regulacion: 5, integracion: 5 };
+
+test('contenido completo', async ({ page }) => {
+  await page.goto(URL);
+  const slides = await page.evaluate(() => SLIDES);
+  expect(slides.map(s => s.id)).toEqual(ORDER);
+  for (const s of slides) {
+    if (SUBS[s.id] !== undefined) expect(s.subtopics.length, s.id).toBe(SUBS[s.id]);
+    const imgs = [s.image, ...(s.subtopics || []).map(t => t.image)].filter(Boolean);
+    for (const im of imgs) expect(fs.existsSync(path.join(ROOT, im.src)), im.src).toBe(true);
+  }
+  expect(slides.find(s => s.id === 'interfase').concept).toBeFalsy();
+  for (const id of ['concepto','fase-m','checkpoints','regulacion','integracion'])
+    expect(slides.find(s => s.id === id).concept, id).toBeTruthy();
+});
+
+// ---------- Task 3: render + navigation ----------
+const open = (page, hash = '') => page.goto(URL + hash);
+
+test('portada: título y botón Comenzar', async ({ page }) => {
+  await open(page, '#slide-0');
+  await expect(page.locator('h1')).toContainText('EL CICLO CELULAR', { ignoreCase: true });
+  await page.getByText('Comenzar').click();
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-1');
+});
+
+test('indice: 8 enlaces que llevan a su diapositiva', async ({ page }) => {
+  await open(page, '#slide-1');
+  await expect(page.locator('ol.toc li a')).toHaveCount(8);
+  const hrefs = await page.evaluate(() => [...document.querySelectorAll('ol.toc a')].map(a => a.getAttribute('href')));
+  expect(hrefs).toEqual(['#slide-2','#slide-3','#slide-4','#slide-5','#slide-6','#slide-7','#slide-8','#slide-9']);
+  await page.locator('ol.toc li a', { hasText: 'Puntos de control' }).click();
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-5');
+  await expect(page.locator('.slide[data-id=checkpoints]')).toBeVisible();
+});
+
+test('submenu: botón activa su panel y solo uno visible', async ({ page }) => {
+  await open(page, '#slide-5');
+  await expect(page.locator('button.sub')).toHaveCount(4);
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await expect(page.locator('button.sub', { hasText: 'Intra-S' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.panel')).toContainText('estrés replicativo');
+  await expect(page.locator('.panel')).not.toContainText('punto de restricción');
+  await page.locator('button.sub', { hasText: 'G2/M' }).click();
+  await expect(page.locator('.panel:visible')).toHaveCount(1);
+  await expect(page.locator('button.sub[aria-selected=true]')).toHaveCount(1);
+});
+
+test('sin-concepto: Interfase usa layout vertical; Fase M no', async ({ page }) => {
+  await open(page, '#slide-3');
+  await expect(page.locator('.slide')).toHaveClass(/slide--no-concept/);
+  await expect(page.locator('aside.concept')).toHaveCount(0);
+  await open(page, '#slide-4');
+  await expect(page.locator('.slide')).not.toHaveClass(/slide--no-concept/);
+  await expect(page.locator('aside.concept')).toHaveCount(1);
+});
+
+test('teclado: flechas navegan, pero no desde un botón del submenú', async ({ page }) => {
+  await open(page, '#slide-2');
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-3');
+  await page.keyboard.press('ArrowLeft');
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-2');
+  await page.locator('button.sub').first().focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-2');
+});
+
+test('hash inválido cae en la portada sin errores', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  for (const h of ['#slide-99', '#slide-abc', '#slide--1']) {
+    await open(page, h);
+    await expect(page.locator('.slide[data-id=portada]')).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('carga directa muestra el primer subtema', async ({ page }) => {
+  await open(page, '#slide-5');
+  await expect(page.locator('button.sub').first()).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.panel')).toContainText('Verifica tamaño celular');
+});
+
+test('al volver a una diapositiva queda solo el primer subtema', async ({ page }) => {
+  await open(page, '#slide-5');
+  await page.locator('button.sub').nth(2).click();
+  await page.evaluate(() => { location.hash = '#slide-6'; });
+  await expect(page.locator('.slide[data-id=regulacion]')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#slide-5'; });
+  await expect(page.locator('button.sub[aria-selected=true]')).toHaveCount(1);
+  await expect(page.locator('button.sub').first()).toHaveAttribute('aria-selected', 'true');
+});
+
+test('imagen rota: se ve el alt y el layout sigue', async ({ page }) => {
+  await open(page, '#slide-0');
+  await page.evaluate(() => { SLIDES[2].image.src = 'img/no-existe.png'; location.hash = '#slide-2'; });
+  await expect(page.locator('figure.is-broken .alt-text')).toContainText('Figura 1');
+  await expect(page.locator('.submenu')).toBeVisible();
+});
+
+// ---------- Task 4: layout ----------
+const box = (page, sel) => page.locator(sel).first().boundingBox();
+
+test('layout sin concepto: submenú vertical a la izquierda del panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '#slide-3');
+  const menu = await box(page, '.submenu');
+  const panel = await box(page, '.panel');
+  expect(menu.x + menu.width).toBeLessThanOrEqual(panel.x + 1);
+  const ys = await page.locator('button.sub').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().y));
+  expect(ys.length).toBe(3);
+  expect(ys[1]).toBeGreaterThan(ys[0]);
+  expect(ys[2]).toBeGreaterThan(ys[1]);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(720);
+});
+
+test('layout con concepto: submenú sobre el panel y a la izquierda del concepto', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '#slide-4');
+  const menu = await box(page, '.submenu');
+  const panel = await box(page, '.panel');
+  const concept = await box(page, 'aside.concept');
+  expect(menu.y + menu.height).toBeLessThanOrEqual(panel.y + 1);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(concept.x + 1);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(720);
+  const ys = await page.locator('button.sub').evaluateAll(bs => new Set(bs.map(b => Math.round(b.getBoundingClientRect().y))).size);
+  expect(ys).toBe(1); // los 5 botones en una sola fila
+});
+
+test('responsive: en 800px el concepto queda bajo el título', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await open(page, '#slide-4');
+  const title = await box(page, '.slide-title');
+  const concept = await box(page, 'aside.concept');
+  expect(concept.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+  expect(concept.x).toBeLessThan(100);
+});
+
+test('tabla desborda dentro del panel, no de la página', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await open(page, '#slide-6');
+  const m = await page.evaluate(() => {
+    const p = document.querySelector('.panel');
+    return { oy: getComputedStyle(p).overflowY, sw: document.documentElement.scrollWidth, iw: innerWidth,
+             bottom: p.getBoundingClientRect().bottom, ih: innerHeight };
+  });
+  expect(m.oy).toBe('auto');
+  expect(m.sw).toBeLessThanOrEqual(m.iw);
+  expect(m.bottom).toBeLessThanOrEqual(m.ih);
+});
+
+test('índice, glosario y bibliografía: el título va arriba del contenido', async ({ page }) => {
+  for (const [h, sel] of [['#slide-1', 'ol.toc'], ['#slide-8', '.panel'], ['#slide-9', '.panel']]) {
+    await open(page, h);
+    const t = await box(page, '.slide-title');
+    const c = await box(page, sel);
+    expect(t.y + t.height, h).toBeLessThanOrEqual(c.y + 1);
+  }
+});
