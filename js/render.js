@@ -11,6 +11,16 @@ function renderFigure(image) {
   const img = document.createElement('img');
   img.src = image.src;
   img.alt = image.alt;
+  // El pie de figura toma el ancho real con que se dibuja la imagen.
+  const fit = () => {
+    fig.style.width = '';
+    const w = img.getBoundingClientRect().width;
+    if (w) fig.style.width = w + 'px';
+  };
+  img.addEventListener('load', () => {
+    fit();
+    if (window.ResizeObserver && fig.parentElement) new ResizeObserver(fit).observe(fig.parentElement);
+  });
   img.addEventListener('error', () => {
     fig.classList.add('is-broken');
     img.remove();

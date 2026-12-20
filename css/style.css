@@ -112,3 +112,7 @@ body {
   .toc { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } .sub { transition: none; } }
+
+/* pie de figura: ancho = ancho de la imagen */
+.slide-img { width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+.slide-img figcaption { width: 0; min-width: 100%; }

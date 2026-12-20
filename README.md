@@ -1,6 +1,6 @@
 # El ciclo celular — presentación interactiva
 
-Presentación web (HTML, CSS y JavaScript, sin dependencias) con portada, índice enlazado y una diapositiva por tema. En cada tema, los subtemas son botones que despliegan su información en el panel inferior (o a la derecha del submenú vertical cuando el tema no tiene concepto previo).
+Presentación web (HTML, CSS y JavaScript, sin dependencias) con portada, índice enlazado y una diapositiva por tema. Cada tema usa dos columnas ~50/50: a la izquierda el concepto con la imagen debajo (o el menú vertical con la imagen debajo cuando el tema no tiene concepto); a la derecha los botones de subtemas y el panel con la información. Los pies de figura se ajustan al ancho de su imagen.
 
 ## Uso
 

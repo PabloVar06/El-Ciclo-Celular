@@ -205,3 +205,24 @@ test('índice, glosario y bibliografía: el título va arriba del contenido', as
     expect(t.y + t.height, h).toBeLessThanOrEqual(c.y + 1);
   }
 });
+
+test('el pie de figura no es más ancho que su imagen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const n of [2, 4, 5, 6]) { // las que tienen pie de figura
+    await open(page, '#slide-' + n);
+    await imgReady(page);
+    await expect.poll(async () => {
+      const img = await box(page, 'figure.slide-img img');
+      const cap = await box(page, 'figure.slide-img figcaption');
+      return cap.width - img.width;
+    }, { message: `slide ${n}` }).toBeLessThanOrEqual(1);
+  }
+});
+
+test('el pie largo hace wrap en varias líneas', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '#slide-4');
+  await imgReady(page);
+  const { h, lh } = await page.locator('figcaption').evaluate(c => ({ h: c.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(c).lineHeight) || 16 }));
+  expect(h).toBeGreaterThan(lh * 1.5);
+});
