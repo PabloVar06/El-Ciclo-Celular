@@ -485,3 +485,80 @@ test('la tabla del glosario se genera desde GLOSSARY', async ({ page }) => {
   const rows = await page.locator('.panel tbody tr td:first-child').allTextContents();
   expect(rows).toEqual(g);
 });
+
+// ---------- Interactividad · Task 4: ciclo en la portada ----------
+const PHASES = { g1: '#slide-3-g1', s: '#slide-3-s', g2: '#slide-3-g2', m: '#slide-4', g0: '#slide-2-g0' };
+
+test('el ciclo tiene 5 fases enlazadas', async ({ page }) => {
+  await open(page, '#slide-0');
+  await expect(page.locator('svg.cycle a[data-phase]')).toHaveCount(5);
+  for (const [ph, href] of Object.entries(PHASES)) {
+    const a = page.locator(`svg.cycle a[data-phase=${ph}]`);
+    await expect(a).toHaveAttribute('href', href);
+    expect(await a.getAttribute('aria-label')).toMatch(/^Fase /);
+  }
+});
+
+test('clic en una fase abre su diapositiva y subtema', async ({ page }) => {
+  await open(page, '#slide-0');
+  await page.locator('svg.cycle a[data-phase=g2]').click();
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-3-g2');
+  await expect(selectedSub(page)).toContainText('G2');
+  await open(page, '#slide-0');
+  await page.locator('svg.cycle a[data-phase=m]').click();
+  await expect(page.locator('.slide[data-id=fase-m]')).toBeVisible();
+  await open(page, '#slide-0');
+  await page.locator('svg.cycle a[data-phase=g0]').click();
+  await expect(page.locator('.slide[data-id=concepto]')).toBeVisible();
+  await expect(selectedSub(page)).toContainText('G0');
+});
+
+test('al pasar el cursor se describe la fase y se atenúan las demás', async ({ page }) => {
+  await open(page, '#slide-0');
+  const center = page.locator('svg.cycle .cycle-center');
+  const before = await center.textContent();
+  await page.locator('svg.cycle a[data-phase=s]').hover();
+  await expect(center).toContainText('Fase S');
+  await expect(page.locator('svg.cycle')).toHaveAttribute('data-active', 's');
+  expect(await center.textContent()).not.toBe(before);
+  await page.mouse.move(5, 400);
+  await expect(page.locator('svg.cycle')).not.toHaveAttribute('data-active', /.+/);
+  expect(await center.textContent()).toBe(before);
+});
+
+test('el ciclo se recorre con teclado', async ({ page }) => {
+  await open(page, '#slide-0');
+  await page.locator('svg.cycle a[data-phase=g1]').focus();
+  await expect(page.locator('svg.cycle')).toHaveAttribute('data-active', 'g1');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  await expect(page.locator('svg.cycle a[data-phase=g0]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-2-g0');
+});
+
+test('animación de entrada y modo sin movimiento', async ({ page }) => {
+  await open(page, '#slide-0');
+  await expect(page.locator('svg.cycle')).toHaveClass(/is-animating/);
+  await expect(page.locator('svg.cycle circle.cell')).toHaveCount(1);
+  const ctx = await page.context().browser().newContext({ reducedMotion: 'reduce' });
+  const p2 = await ctx.newPage();
+  await p2.goto(URL + '#slide-0');
+  await expect(p2.locator('svg.cycle')).not.toHaveClass(/is-animating/);
+  await expect(p2.locator('svg.cycle circle.cell')).toHaveCount(0);
+  for (const ph of ['g1', 's', 'g2', 'm', 'g0']) {
+    expect(await p2.locator(`svg.cycle a[data-phase=${ph}]`).evaluate(a => getComputedStyle(a).opacity)).toBe('1');
+  }
+  await ctx.close();
+});
+
+for (const [w, h] of [[1280, 720], [1024, 600], [800, 900]]) {
+  test(`portada: ciclo y Comenzar caben (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, '#slide-0');
+    const svg = await box(page, 'svg.cycle');
+    const btn = await box(page, 'a.btn');
+    expect(svg.width).toBeGreaterThanOrEqual(280);
+    expect(svg.y + svg.height).toBeLessThanOrEqual(h - FOOT + 1);
+    expect(btn.y + btn.height).toBeLessThanOrEqual(h - FOOT + 1);
+  });
+}

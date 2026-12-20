@@ -64,12 +64,13 @@ function renderSlide(slide, index, subId) {
   root.dataset.n = index;
 
   if (slide.type === 'cover') {
-    root.append(el('h1', 'cover-title', slide.title.toUpperCase()));
-    root.append(el('p', 'cover-sub', slide.subtitle));
-    root.append(renderFigure(slide.image));
+    const text = el('div', 'cover-text');
+    text.append(el('h1', 'cover-title', slide.title.toUpperCase()));
+    text.append(el('p', 'cover-sub', slide.subtitle));
     const go = el('a', 'btn', 'Comenzar');
     go.href = '#slide-1';
-    root.append(go);
+    text.append(go);
+    root.append(text, buildCycle());
     return root;
   }
 
