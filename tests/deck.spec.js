@@ -306,3 +306,84 @@ test('solo un botón del submenú tiene tabindex 0', async ({ page }) => {
   expect(await page.locator('button.sub[tabindex="0"]').count()).toBe(1);
   await expect(page.locator('button.sub[tabindex="0"]')).toHaveAttribute('aria-selected', 'true');
 });
+
+// ---------- Interactividad · Task 2: progreso ----------
+test('barra de progreso refleja la posición', async ({ page }) => {
+  await open(page, '#slide-0');
+  const bar = page.locator('#progress-bar');
+  await expect(bar).toHaveAttribute('role', 'progressbar');
+  await expect(bar).toHaveAttribute('aria-valuenow', '1');
+  const w0 = (await bar.boundingBox()).width;
+  await open(page, '#slide-9');
+  await expect(bar).toHaveAttribute('aria-valuenow', '10');
+  await expect(bar).toHaveAttribute('aria-valuemax', '10');
+  await expect(page.locator('#progress-bar span')).toBeVisible();
+  expect(w0).toBeGreaterThan(0);
+});
+
+test('puntos de progreso: actual, visitadas y navegación', async ({ page }) => {
+  await open(page, '#slide-0');
+  await expect(page.locator('#progress-dots button')).toHaveCount(10);
+  await expect(page.locator('#progress-dots button[aria-current=true]')).toHaveAttribute('data-n', '0');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#progress-dots button[data-n="0"]')).toHaveClass(/is-seen/);
+  await expect(page.locator('#progress-dots button[data-n="5"]')).not.toHaveClass(/is-seen/);
+  await page.locator('#progress-dots button[data-n="4"]').click();
+  expect(await page.evaluate(() => location.hash)).toBe('#slide-4');
+});
+
+test('subtemas vistos se marcan', async ({ page }) => {
+  await open(page, '#slide-5');
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(1);
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(2);
+  await expect(page.locator('button.sub', { hasText: 'Intra-S' })).toHaveClass(/is-seen/);
+  await expect(page.locator('button.sub', { hasText: 'G2/M' })).not.toHaveClass(/is-seen/);
+});
+
+test('el índice muestra el avance por tema', async ({ page }) => {
+  await open(page, '#slide-5');
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await open(page, '#slide-1');
+  const link = page.locator('a.toc-link', { hasText: 'Puntos de control' });
+  await expect(link).toHaveAttribute('data-progress', '2/4');
+  await open(page, '#slide-5');
+  for (const t of ['G2/M', 'Huso mitótico']) await page.locator('button.sub', { hasText: t }).click();
+  await open(page, '#slide-1');
+  await expect(link).toHaveAttribute('data-progress', '✓');
+});
+
+test('el progreso persiste al recargar y se puede reiniciar', async ({ page }) => {
+  await open(page, '#slide-5');
+  await page.locator('button.sub', { hasText: 'G2/M' }).click();
+  await open(page, '#slide-1');
+  await page.reload();
+  await expect(page.locator('a.toc-link', { hasText: 'Puntos de control' })).toHaveAttribute('data-progress', '2/4');
+  await page.locator('#reset-progress').click();
+  await expect(page.locator('a.toc-link[data-progress]')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('a.toc-link[data-progress]')).toHaveCount(0);
+});
+
+test('sin localStorage la app sigue funcionando', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new Error('bloqueado'); };
+    Storage.prototype.getItem = () => { throw new Error('bloqueado'); };
+  });
+  await open(page, '#slide-5');
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('JSON corrupto en localStorage se ignora', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem('ciclo-celular:progress:v1', '{no es json'));
+  await open(page, '#slide-1');
+  await expect(page.locator('a.toc-link')).toHaveCount(8);
+  expect(errors).toEqual([]);
+});

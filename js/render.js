@@ -31,6 +31,15 @@ function renderFigure(image) {
   return fig;
 }
 
+// '2/4', '✓' o null según lo visto de una diapositiva del índice
+function tocProgress(slide) {
+  if (slide.subtopics) {
+    const n = Progress.subsSeen(slide.id), total = slide.subtopics.length;
+    return n === 0 ? null : n >= total ? '✓' : n + '/' + total;
+  }
+  return Progress.slideSeen(slide.id) ? '✓' : null;
+}
+
 function selectSubtopic(slideEl, subId, opts = {}) {
   const slide = SLIDES.find(s => s.id === slideEl.dataset.id);
   const sub = slide.subtopics.find(t => t.id === subId);
@@ -39,6 +48,9 @@ function selectSubtopic(slideEl, subId, opts = {}) {
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
   });
+  Progress.markSub(slide.id, subId);
+  const sel = slideEl.querySelector('button.sub[data-sub="' + subId + '"]');
+  if (sel) sel.classList.add('is-seen');
   slideEl.querySelector('.panel').innerHTML = sub.html;
   if (opts.user) history.replaceState(null, '', '#slide-' + slideEl.dataset.n + '-' + subId);
 }
@@ -64,13 +76,27 @@ function renderSlide(slide, index, subId) {
     const ol = el('ol', 'toc');
     SLIDES.slice(2).forEach((s, i) => {
       const li = el('li');
-      const a = el('a', '', s.title.replace(/^\d+\.\s*/, ''));
+      const a = el('a', 'toc-link', s.title.replace(/^\d+\.\s*/, ''));
       a.href = '#slide-' + (i + 2);
       a.prepend(el('span', 'toc-n', (i + 1) + '. '));
+      const prog = tocProgress(s);
+      if (prog) {
+        a.dataset.progress = prog;
+        a.append(el('span', 'toc-badge' + (prog === '✓' ? ' is-done' : ''), prog));
+      }
       li.append(a);
       ol.append(li);
     });
     root.append(ol);
+    const reset = el('button', 'btn-ghost', 'Reiniciar progreso');
+    reset.id = 'reset-progress';
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      Progress.reset();
+      root.replaceWith(renderSlide(slide, index));
+      if (window.updateProgressUI) window.updateProgressUI();
+    });
+    root.append(reset);
     return root;
   }
 
@@ -91,6 +117,7 @@ function renderSlide(slide, index, subId) {
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.dataset.sub = t.id;
+    if (Progress.subSeen(slide.id, t.id)) b.classList.add('is-seen');
     menu.append(b);
   });
 
