@@ -110,31 +110,70 @@ test('imagen rota: se ve el alt y el layout sigue', async ({ page }) => {
 // ---------- Task 4: layout ----------
 const box = (page, sel) => page.locator(sel).first().boundingBox();
 
-test('layout sin concepto: submenú vertical a la izquierda del panel', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await open(page, '#slide-3');
-  const menu = await box(page, '.submenu');
-  const panel = await box(page, '.panel');
-  expect(menu.x + menu.width).toBeLessThanOrEqual(panel.x + 1);
-  const ys = await page.locator('button.sub').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().y));
-  expect(ys.length).toBe(3);
-  expect(ys[1]).toBeGreaterThan(ys[0]);
-  expect(ys[2]).toBeGreaterThan(ys[1]);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(720);
-});
+const FOOT = 52;
+const imgReady = page => page.locator('figure.slide-img img').first().evaluate(i => i.decode().catch(() => {}));
+const ratio = async page => {
+  const l = await box(page, '.col-left'), r = await box(page, '.col-right');
+  return l.width / (l.width + r.width);
+};
 
-test('layout con concepto: submenú sobre el panel y a la izquierda del concepto', async ({ page }) => {
+test('con concepto: concepto a la izquierda, menú y panel a la derecha, 50/50', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page, '#slide-4');
+  const concept = await box(page, 'aside.concept');
   const menu = await box(page, '.submenu');
   const panel = await box(page, '.panel');
-  const concept = await box(page, 'aside.concept');
+  expect(concept.x + concept.width).toBeLessThanOrEqual(menu.x + 1);
   expect(menu.y + menu.height).toBeLessThanOrEqual(panel.y + 1);
-  expect(menu.x + menu.width).toBeLessThanOrEqual(concept.x + 1);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(720);
-  const ys = await page.locator('button.sub').evaluateAll(bs => new Set(bs.map(b => Math.round(b.getBoundingClientRect().y))).size);
-  expect(ys).toBe(1); // los 5 botones en una sola fila
+  const r = await ratio(page);
+  expect(r).toBeGreaterThan(0.45);
+  expect(r).toBeLessThan(0.55);
+  const rows = await page.locator('button.sub').evaluateAll(bs => new Set(bs.map(b => Math.round(b.getBoundingClientRect().y))).size);
+  expect(rows).toBeLessThanOrEqual(2);
 });
+
+test('con concepto: la imagen va debajo del concepto', async ({ page }) => {
+  await open(page, '#slide-4');
+  await imgReady(page);
+  const concept = await box(page, 'aside.concept');
+  const fig = await box(page, 'figure.slide-img');
+  const menu = await box(page, '.submenu');
+  expect(fig.y).toBeGreaterThanOrEqual(concept.y + concept.height - 1);
+  expect(fig.x + fig.width).toBeLessThanOrEqual(menu.x + 1);
+});
+
+for (const [w, h] of [[1280, 720], [1024, 600]]) {
+  test(`temas con concepto caben sin scroll de página (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    for (const n of [2, 4, 5, 6, 7]) {
+      await open(page, '#slide-' + n);
+      await imgReady(page);
+      for (const sel of ['.panel', 'figure.slide-img', 'aside.concept']) {
+        const b = await box(page, sel);
+        expect(b.y + b.height, `slide ${n} ${sel}`).toBeLessThanOrEqual(h - FOOT + 1);
+      }
+    }
+  });
+  test(`sin concepto: menú vertical, imagen debajo, panel a la derecha 50/50 (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, '#slide-3');
+    await imgReady(page);
+    const ys = await page.locator('button.sub').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().y));
+    expect(ys.length).toBe(3);
+    expect(ys[1]).toBeGreaterThan(ys[0]);
+    expect(ys[2]).toBeGreaterThan(ys[1]);
+    const menu = await box(page, '.submenu');
+    const fig = await box(page, 'figure.slide-img');
+    const panel = await box(page, '.panel');
+    expect(fig.y).toBeGreaterThanOrEqual(menu.y + menu.height - 1);
+    expect(fig.x + fig.width).toBeLessThanOrEqual(panel.x + 1);
+    const r = await ratio(page);
+    expect(r).toBeGreaterThan(0.45);
+    expect(r).toBeLessThan(0.55);
+    expect(fig.y + fig.height).toBeLessThanOrEqual(h - FOOT + 1);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(h - FOOT + 1);
+  });
+}
 
 test('responsive: en 800px el concepto queda bajo el título', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });

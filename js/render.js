@@ -85,19 +85,21 @@ function renderSlide(slide, index) {
   const panel = el('div', 'panel');
   panel.setAttribute('role', 'tabpanel');
 
+  const colLeft = el('div', 'col-left');
+  const colRight = el('div', 'col-right');
+  const fig = slide.image ? renderFigure(slide.image) : null;
   if (hasConcept) {
-    const left = el('div', 'left');
-    left.append(menu);
-    if (slide.image) left.append(renderFigure(slide.image));
     const aside = el('aside', 'concept', '<h3>Concepto</h3>');
     aside.append(el('p', '', slide.concept));
-    root.append(left, aside, panel);
+    colLeft.append(aside);
+    if (fig) colLeft.append(fig);
+    colRight.append(menu, panel);
   } else {
-    const area = el('div', 'panel-area');
-    if (slide.image) area.append(renderFigure(slide.image));
-    area.append(panel);
-    root.append(menu, area);
+    colLeft.append(menu);
+    if (fig) colLeft.append(fig);
+    colRight.append(panel);
   }
+  root.append(colLeft, colRight);
   selectSubtopic(root, slide.subtopics[0].id);
   return root;
 }
