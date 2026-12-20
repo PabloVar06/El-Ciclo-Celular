@@ -31,7 +31,7 @@ function renderFigure(image) {
   return fig;
 }
 
-function selectSubtopic(slideEl, subId) {
+function selectSubtopic(slideEl, subId, opts = {}) {
   const slide = SLIDES.find(s => s.id === slideEl.dataset.id);
   const sub = slide.subtopics.find(t => t.id === subId);
   slideEl.querySelectorAll('button.sub').forEach(b => {
@@ -40,11 +40,13 @@ function selectSubtopic(slideEl, subId) {
     b.tabIndex = on ? 0 : -1;
   });
   slideEl.querySelector('.panel').innerHTML = sub.html;
+  if (opts.user) history.replaceState(null, '', '#slide-' + slideEl.dataset.n + '-' + subId);
 }
 
-function renderSlide(slide, index) {
+function renderSlide(slide, index, subId) {
   const root = el('section', 'slide slide--' + slide.type);
   root.dataset.id = slide.id;
+  root.dataset.n = index;
 
   if (slide.type === 'cover') {
     root.append(el('h1', 'cover-title', slide.title.toUpperCase()));
@@ -110,6 +112,22 @@ function renderSlide(slide, index) {
     colRight.append(panel);
   }
   root.append(colLeft, colRight);
-  selectSubtopic(root, slide.subtopics[0].id);
+  menu.addEventListener('keydown', e => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    const btns = [...menu.querySelectorAll('button.sub')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    let j;
+    if (e.key in keys) j = (i + keys[e.key] + btns.length) % btns.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = btns.length - 1;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    selectSubtopic(root, btns[j].dataset.sub, { user: true });
+    btns[j].focus();
+  });
+  const first = slide.subtopics.find(t => t.id === subId) || slide.subtopics[0];
+  selectSubtopic(root, first.id);
   return root;
 }

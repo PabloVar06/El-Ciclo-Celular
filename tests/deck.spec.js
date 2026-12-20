@@ -70,7 +70,7 @@ test('teclado: flechas navegan, pero no desde un botón del submenú', async ({ 
   expect(await page.evaluate(() => location.hash)).toBe('#slide-2');
   await page.locator('button.sub').first().focus();
   await page.keyboard.press('ArrowRight');
-  expect(await page.evaluate(() => location.hash)).toBe('#slide-2');
+  expect(await page.evaluate(() => location.hash.split('-').slice(0, 2).join('-'))).toBe('#slide-2');
 });
 
 test('hash inválido cae en la portada sin errores', async ({ page }) => {
@@ -253,4 +253,56 @@ test('las 4 fuentes locales cargan (sin red externa)', async ({ page }) => {
     return [...document.fonts].map(f => `${f.family.replace(/"/g, '')}:${f.weight}:${f.status}`).sort();
   });
   expect(statuses).toEqual(['DM Sans:400:loaded', 'DM Sans:500:loaded', 'Space Grotesk:500:loaded', 'Space Grotesk:700:loaded']);
+});
+
+
+// ---------- Interactividad · Task 1: rutas con subtema y flechas ----------
+const selectedSub = page => page.locator('button.sub[aria-selected=true]');
+
+test('ruta con subtema selecciona ese subtema', async ({ page }) => {
+  await open(page, '#slide-3-g2');
+  await expect(selectedSub(page)).toContainText('G2');
+  await expect(page.locator('.panel')).toContainText('tubulina');
+  await open(page, '#slide-6-p53-p21');
+  await expect(selectedSub(page)).toContainText('p53 y p21');
+});
+
+test('subtema inexistente cae en el primero sin errores', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await open(page, '#slide-3-xyz');
+  await expect(selectedSub(page)).toContainText('Fase G1');
+  expect(errors).toEqual([]);
+});
+
+test('flechas en menú horizontal', async ({ page }) => {
+  await open(page, '#slide-4');
+  await page.locator('button.sub').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(selectedSub(page)).toContainText('Metafase');
+  await expect(page.locator('button.sub', { hasText: 'Metafase' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(selectedSub(page)).toContainText('Citocinesis');
+  await page.keyboard.press('Home');
+  await expect(selectedSub(page)).toContainText('Profase');
+  await page.keyboard.press('ArrowLeft');
+  await expect(selectedSub(page)).toContainText('Citocinesis');
+  expect(await page.evaluate(() => location.hash.startsWith('#slide-4'))).toBe(true);
+});
+
+test('flechas en menú vertical', async ({ page }) => {
+  await open(page, '#slide-3');
+  await page.locator('button.sub').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedSub(page)).toContainText('Fase S');
+  await page.keyboard.press('ArrowUp');
+  await expect(selectedSub(page)).toContainText('Fase G1');
+});
+
+test('solo un botón del submenú tiene tabindex 0', async ({ page }) => {
+  await open(page, '#slide-5');
+  expect(await page.locator('button.sub[tabindex="0"]').count()).toBe(1);
+  await page.locator('button.sub').nth(2).click();
+  expect(await page.locator('button.sub[tabindex="0"]').count()).toBe(1);
+  await expect(page.locator('button.sub[tabindex="0"]')).toHaveAttribute('aria-selected', 'true');
 });
