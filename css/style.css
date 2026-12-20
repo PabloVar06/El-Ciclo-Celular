@@ -201,3 +201,4 @@ button.term:hover, button.term[aria-expanded="true"] { background: #d7ecf2; }
   .slide, .panel, a.btn { animation: none !important; }
   .sub, #controls button, .btn, .btn-ghost, .toc a, #progress-bar span, #progress-dots button { transition: none !important; }
 }
+.toc-n { margin-right: .35em; }
