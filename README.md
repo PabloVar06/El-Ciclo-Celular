@@ -11,6 +11,7 @@ Abrir `index.html` en el navegador. Navegación: botones, flechas del teclado o 
 - `js/content.js`: todo el texto y las rutas de imagen.
 - `js/render.js`, `js/app.js`: renderizado y navegación.
 - `css/style.css`: estilos.
+- `fonts/`: Space Grotesk (títulos) y DM Sans (cuerpo), autoalojadas.
 - `img/`: figuras extraídas del documento de clase.
 - `tests/`: pruebas Playwright (`playwright test`).
 - `docs/plan.md`: plan de implementación.

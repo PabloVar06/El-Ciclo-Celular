@@ -226,3 +226,31 @@ test('el pie largo hace wrap en varias líneas', async ({ page }) => {
   const { h, lh } = await page.locator('figcaption').evaluate(c => ({ h: c.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(c).lineHeight) || 16 }));
   expect(h).toBeGreaterThan(lh * 1.5);
 });
+
+// ---------- Tipografías ----------
+test('títulos en Space Grotesk (500/700) y cuerpo en DM Sans (400/500)', async ({ page }) => {
+  await open(page, '#slide-4');
+  const f = await page.evaluate(() => {
+    const cs = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.fontFamily, c.fontWeight]; };
+    return { h2: cs('.slide-title'), concept: cs('.concept h3'), body: cs('.panel p'), sub: cs('button.sub'), nav: cs('#controls button') };
+  });
+  expect(f.h2[0]).toMatch(/^"?Space Grotesk"?/);
+  expect(['500', '700']).toContain(f.h2[1]);
+  expect(f.concept[0]).toMatch(/^"?Space Grotesk"?/);
+  for (const k of ['body', 'sub', 'nav']) expect(f[k][0], k).toMatch(/^"?DM Sans"?/);
+  expect(f.body[1]).toBe('400');
+  expect(['400', '500']).toContain(f.sub[1]);
+  await open(page, '#slide-0');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontFamily)).toMatch(/^"?Space Grotesk"?/);
+});
+
+test('las 4 fuentes locales cargan (sin red externa)', async ({ page }) => {
+  await open(page, '#slide-4');
+  const statuses = await page.evaluate(async () => {
+    await Promise.all([
+      document.fonts.load('500 1em "Space Grotesk"'), document.fonts.load('700 1em "Space Grotesk"'),
+      document.fonts.load('400 1em "DM Sans"'), document.fonts.load('500 1em "DM Sans"')]);
+    return [...document.fonts].map(f => `${f.family.replace(/"/g, '')}:${f.weight}:${f.status}`).sort();
+  });
+  expect(statuses).toEqual(['DM Sans:400:loaded', 'DM Sans:500:loaded', 'Space Grotesk:500:loaded', 'Space Grotesk:700:loaded']);
+});

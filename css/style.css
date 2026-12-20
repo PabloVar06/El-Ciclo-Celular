@@ -1,3 +1,9 @@
+/* Tipografías (autoalojadas): títulos Space Grotesk, cuerpo DM Sans */
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-style: normal; font-display: swap; src: url(../fonts/spacegrotesk-500.ttf) format("truetype"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-style: normal; font-display: swap; src: url(../fonts/spacegrotesk-700.ttf) format("truetype"); }
+@font-face { font-family: "DM Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url(../fonts/dmsans-400.ttf) format("truetype"); }
+@font-face { font-family: "DM Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url(../fonts/dmsans-500.ttf) format("truetype"); }
+
 :root {
   --bg: #f3f8f5;
   --ink: #14301f;
@@ -12,12 +18,12 @@
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg); color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400;
   line-height: 1.45; overflow: hidden;
 }
 #deck { height: calc(100vh - var(--ctrl-h)); max-width: 1280px; margin: 0 auto; padding: 16px 28px 0; }
 .slide { height: 100%; overflow: hidden; display: grid; gap: 12px 20px; min-height: 0; }
-.slide-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); color: var(--accent); }
+.slide-title { margin: 0; font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 2rem); color: var(--accent); }
 .slide--topic .slide-title { grid-area: title; }
 
 /* controles */
@@ -33,11 +39,13 @@ body {
 #controls button:hover:not(:disabled), .btn:hover { background: var(--accent); color: #fff; }
 #controls button:disabled { opacity: .4; cursor: default; }
 #counter { color: var(--muted); min-width: 4.5em; text-align: center; }
+h1, h2, h3, .toc-n { font-family: "Space Grotesk", system-ui, sans-serif; }
+strong, th { font-weight: 500; }
 :focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 
 /* portada */
 .slide--cover { grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; text-align: center; align-content: center; }
-.cover-title { margin: 0; font-size: clamp(2rem, 5vw, 3.6rem); color: var(--accent); letter-spacing: .04em; }
+.cover-title { margin: 0; font-weight: 700; font-size: clamp(2rem, 5vw, 3.6rem); color: var(--accent); letter-spacing: .04em; }
 .cover-sub { margin: 0; max-width: 46rem; color: var(--muted); }
 .slide--cover .slide-img { min-height: 0; height: 100%; margin: 0; }
 .slide--cover .slide-img img { max-height: 100%; }
@@ -67,7 +75,7 @@ body {
   transition: background .15s, color .15s, border-color .15s;
 }
 .sub:hover { border-color: var(--accent); }
-.sub[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.sub[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
 
 /* panel */
 .panel {
@@ -92,7 +100,7 @@ body {
 .col-left .slide-img { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
 .col-left .slide-img img { min-height: 0; flex: 0 1 auto; max-width: 100%; max-height: 100%; }
 .concept { background: #e6f2ec; border-radius: 10px; padding: 10px 16px; overflow-y: auto; flex: 0 1 auto; max-height: 40%; }
-.concept h3 { margin: 0 0 4px; color: var(--accent); font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; }
+.concept h3 { margin: 0 0 4px; font-weight: 500; color: var(--accent); font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; }
 .concept p { margin: 0; font-size: .95rem; }
 .col-right .panel { flex: 1 1 0; }
 .slide--no-concept .submenu { flex-direction: column; flex-wrap: nowrap; gap: 10px; flex: 0 0 auto; }
