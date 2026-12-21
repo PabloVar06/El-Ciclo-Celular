@@ -201,6 +201,17 @@ body {
 .toc li { --acc: hsl(var(--h) 56% 30%); }
 [data-theme="dark"] .toc li { --acc: hsl(var(--h) 52% 38%); }
 
+/* ============ progreso: temas revisados ============ */
+#reviewed { color: var(--acc-ink); background: var(--acc-soft); font-size: .86rem; font-weight: 600; padding: 4px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub.is-seen::after { content: " ✓"; font-size: .85em; opacity: .75; }
+.toc-badge { flex: none; position: relative; padding: 3px 11px; border-radius: 999px; background: var(--acc-soft); color: var(--acc-ink); font-size: .85rem; font-weight: 600; }
+.toc-badge.is-done { background: var(--acc); color: #fff; }
+.slide--index { grid-template-rows: auto minmax(0, 1fr) auto; }
+.index-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.review-summary { margin: 0; color: var(--muted); }
+.review-summary strong { color: var(--acc-ink); }
+.btn--small { font-size: .9rem; font-weight: 500; padding: 7px 16px; box-shadow: none; }
+
 /* ============ imágenes ============ */
 .slide-img { margin: 0; text-align: center; min-height: 0; cursor: zoom-in; position: relative; }
 .slide-img img {
@@ -339,6 +350,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
   <button id="prev" type="button" aria-label="Diapositiva anterior">←</button>
   <button id="toc" type="button">Índice</button>
   <span id="counter"></span>
+  <span id="reviewed" title="Temas revisados" aria-label="Temas revisados"></span>
   <button id="next" type="button" aria-label="Diapositiva siguiente">→</button>
   <button id="theme" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
 </nav>
@@ -441,6 +453,50 @@ const SLIDES = [
 
 </script>
 <script>
+// Progreso de estudio: subtemas vistos y temas revisados (localStorage si se puede; si no, en memoria).
+const Progress = (function () {
+  const KEY = 'ciclo-celular:progress:v1';
+  const empty = () => ({ slides: {}, subs: {} });
+  let state = (() => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const d = raw ? JSON.parse(raw) : null;
+      if (d && typeof d === 'object' && d.slides && d.subs) return d;
+    } catch (e) { /* sin almacenamiento o JSON dañado: se empieza de cero */ }
+    return empty();
+  })();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* solo en memoria */ } };
+  return {
+    markSlide(id) { if (!state.slides[id]) { state.slides[id] = true; save(); } },
+    markSub(slideId, subId) {
+      const m = state.subs[slideId] || (state.subs[slideId] = {});
+      if (!m[subId]) { m[subId] = true; save(); }
+    },
+    slideSeen(id) { return !!state.slides[id]; },
+    subSeen(slideId, subId) { return !!(state.subs[slideId] && state.subs[slideId][subId]); },
+    subsSeen(slideId) { return Object.keys(state.subs[slideId] || {}).length; },
+    reset() { state = empty(); try { localStorage.removeItem(KEY); } catch (e) { /* nada */ } }
+  };
+})();
+
+// Un tema está revisado cuando se vieron todos sus subtemas; glosario y bibliografía, al visitarlas.
+function slideReviewed(s) {
+  return s.subtopics ? Progress.subsSeen(s.id) >= s.subtopics.length : Progress.slideSeen(s.id);
+}
+function reviewedStats() {
+  const items = SLIDES.slice(2);
+  return { done: items.filter(slideReviewed).length, total: items.length };
+}
+// '2/4', '✓' o null para las tarjetas del índice
+function tocProgress(s) {
+  if (s.subtopics) {
+    const n = Progress.subsSeen(s.id), total = s.subtopics.length;
+    return n === 0 ? null : n >= total ? '✓' : n + '/' + total;
+  }
+  return Progress.slideSeen(s.id) ? '✓' : null;
+}
+</script>
+<script>
 // renderSlide(slide, index) -> HTMLElement
 function el(tag, cls, html) {
   const e = document.createElement(tag);
@@ -474,11 +530,14 @@ function stagger(parent, selector) {
 function selectSubtopic(slideEl, subId) {
   const slide = SLIDES.find(s => s.id === slideEl.dataset.id);
   const sub = slide.subtopics.find(t => t.id === subId);
+  Progress.markSub(slide.id, subId);
   slideEl.querySelectorAll('button.sub').forEach(b => {
     const on = b.dataset.sub === subId;
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
+    if (on) b.classList.add('is-seen');
   });
+  if (window.updateReviewed) window.updateReviewed();
   const panel = slideEl.querySelector('.panel');
   panel.innerHTML = sub.html;
   panel.scrollTop = 0;
@@ -620,11 +679,29 @@ function renderSlide(slide, index, subId) {
       body.append(el('span', 'toc-title', s.title.replace(/^\d+\.\s*/, '')));
       if (s.subtopics) body.append(el('span', 'toc-chips', s.subtopics.map(t => t.label.replace(/\s*[:(].*$/, '')).join(' · ')));
       a.append(body);
+      const prog = tocProgress(s);
+      if (prog) {
+        li.dataset.progress = prog;
+        a.append(el('span', 'toc-badge' + (prog === '✓' ? ' is-done' : ''), prog));
+      }
       a.append(el('span', 'toc-arrow', '→'));
       li.append(a);
       ol.append(li);
     });
     root.append(ol);
+    const foot = el('div', 'index-foot');
+    const st = reviewedStats();
+    foot.append(el('p', 'review-summary', 'Temas revisados: <strong>' + st.done + ' de ' + st.total + '</strong>'));
+    const reset = el('button', 'btn btn--ghost btn--small', 'Reiniciar progreso');
+    reset.id = 'reset-progress';
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      Progress.reset();
+      root.replaceWith(renderSlide(slide, index));
+      if (window.updateReviewed) window.updateReviewed();
+    });
+    foot.append(reset);
+    root.append(foot);
     stagger(root);
     return root;
   }
@@ -647,6 +724,7 @@ function renderSlide(slide, index, subId) {
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.dataset.sub = t.id;
+    if (Progress.subSeen(slide.id, t.id)) b.classList.add('is-seen');
     b.style.setProperty('--i', i);
     menu.append(b);
   });
@@ -706,17 +784,28 @@ function renderSlide(slide, index, subId) {
     const { n, sub } = parseHash(location.hash);
     const valid = /^#slide-(\d+)(-[a-z0-9-]+)?$/.exec(location.hash);
     if (!valid || Number(valid[1]) !== n) history.replaceState(null, '', '#slide-' + n);
+    Progress.markSlide(SLIDES[n].id);
     const el = renderSlide(SLIDES[n], n, sub);
     el.classList.add(n >= current ? 'dir-next' : 'dir-prev');
     deck.replaceChildren(el);
     current = n;
     document.getElementById('counter').textContent = (n + 1) + ' / ' + SLIDES.length;
+    updateReviewed();
     document.getElementById('prev').disabled = n === 0;
     document.getElementById('next').disabled = n === last;
     document.querySelector('#progress i').style.width = ((n + 1) / SLIDES.length * 100) + '%';
     document.body.dataset.slide = SLIDES[n].id;
     document.title = (n === 0 ? '' : SLIDES[n].title + ' · ') + 'El ciclo celular';
   }
+
+  function updateReviewed() {
+    const { done, total } = reviewedStats();
+    const r = document.getElementById('reviewed');
+    r.textContent = '✓ ' + done + '/' + total;
+    r.title = 'Temas revisados: ' + done + ' de ' + total;
+    r.setAttribute('aria-label', r.title);
+  }
+  window.updateReviewed = updateReviewed;
 
   function goTo(n) {
     n = Math.max(0, Math.min(last, n));

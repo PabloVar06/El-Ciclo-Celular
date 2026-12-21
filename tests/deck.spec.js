@@ -93,3 +93,81 @@ for (const [w, h] of [[1280, 720], [1024, 600], [800, 900]]) {
     expect(b.y + b.height).toBeLessThanOrEqual(h);
   });
 }
+
+// ---------- 2. Contador de temas revisados ----------
+const reviewed = page => page.locator('#reviewed');
+
+test('el contador de temas revisados empieza en 0/8', async ({ page }) => {
+  await open(page, '#slide-0');
+  await expect(reviewed(page)).toContainText('0/8');
+  expect(await reviewed(page).getAttribute('title')).toMatch(/revisados/i);
+  await open(page, '#slide-5');
+  await expect(reviewed(page)).toContainText('0/8'); // un subtema visto de 4: aún no está revisado
+});
+
+test('un tema cuenta como revisado al ver todos sus subtemas', async ({ page }) => {
+  await open(page, '#slide-5');
+  for (const t of ['Intra-S', 'G2/M']) await page.locator('button.sub', { hasText: t }).click();
+  await expect(reviewed(page)).toContainText('0/8');
+  await page.locator('button.sub', { hasText: 'Huso mitótico' }).click();
+  await expect(reviewed(page)).toContainText('1/8');
+});
+
+test('glosario y bibliografía cuentan al visitarlas', async ({ page }) => {
+  await open(page, '#slide-8');
+  await expect(reviewed(page)).toContainText('1/8');
+  await open(page, '#slide-9');
+  await expect(reviewed(page)).toContainText('2/8');
+});
+
+test('subtemas vistos se marcan y el índice muestra el avance por tema', async ({ page }) => {
+  await open(page, '#slide-5');
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(1);
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(2);
+  await expect(page.locator('button.sub', { hasText: 'G2/M' })).not.toHaveClass(/is-seen/);
+  await open(page, '#slide-1');
+  const card = page.locator('.toc li[data-id=checkpoints]');
+  await expect(card).toHaveAttribute('data-progress', '2/4');
+  await expect(card.locator('.toc-badge')).toHaveText('2/4');
+  await expect(page.locator('.review-summary')).toContainText('0 de 8');
+  await open(page, '#slide-5');
+  for (const t of ['G2/M', 'Huso mitótico']) await page.locator('button.sub', { hasText: t }).click();
+  await open(page, '#slide-1');
+  await expect(card).toHaveAttribute('data-progress', '✓');
+  await expect(page.locator('.review-summary')).toContainText('1 de 8');
+});
+
+test('el progreso persiste al recargar y se puede reiniciar', async ({ page }) => {
+  await open(page, '#slide-5');
+  await page.locator('button.sub', { hasText: 'G2/M' }).click();
+  await open(page, '#slide-1');
+  await page.reload();
+  await expect(page.locator('.toc li[data-id=checkpoints]')).toHaveAttribute('data-progress', '2/4');
+  await page.locator('#reset-progress').click();
+  await expect(page.locator('.toc li[data-progress]')).toHaveCount(0);
+  await expect(reviewed(page)).toContainText('0/8');
+  await page.reload();
+  await expect(page.locator('.toc li[data-progress]')).toHaveCount(0);
+});
+
+test('sin localStorage o con JSON corrupto la app sigue funcionando', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new Error('bloqueado'); };
+    Storage.prototype.getItem = () => { throw new Error('bloqueado'); };
+  });
+  await open(page, '#slide-5');
+  await page.locator('button.sub', { hasText: 'Intra-S' }).click();
+  await expect(page.locator('button.sub.is-seen')).toHaveCount(2);
+  expect(errors).toEqual([]);
+  const p2 = await page.context().newPage();
+  const errors2 = [];
+  p2.on('pageerror', e => errors2.push(String(e)));
+  await p2.addInitScript(() => localStorage.setItem('ciclo-celular:progress:v1', '{no es json'));
+  await p2.goto(URL + '#slide-1');
+  await expect(p2.locator('.toc li')).toHaveCount(8);
+  await expect(p2.locator('#reviewed')).toContainText('0/8');
+  expect(errors2).toEqual([]);
+});
