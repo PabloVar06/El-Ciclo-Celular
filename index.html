@@ -150,6 +150,7 @@ body {
 .ring-halo { fill: var(--card); stroke: var(--line); stroke-width: 1; }
 .ring-core { fill: var(--card-solid); stroke: var(--line); }
 .ph { cursor: pointer; outline: none; --c: #e5707e; }
+.ph-g0 { --c: #6b5bbf; }
 .ph-g1 { --c: #d9576b; } .ph-s { --c: #e8806f; } .ph-g2 { --c: #ec9f86; } .ph-m { --c: #2f9e74; }
 .ph-arc {
   fill: none; stroke: var(--c); stroke-width: 56; stroke-dasharray: 1; stroke-dashoffset: 1;
@@ -161,6 +162,13 @@ body {
 .ph-arc { transition: stroke-width .25s var(--ease), filter .25s, opacity .25s; }
 .ph-label { fill: #fff; font: 700 19px var(--sans); pointer-events: none; opacity: 0; animation: fadeIn .5s ease calc(var(--d) + .6s) forwards; paint-order: stroke; stroke: rgba(0,0,0,.18); stroke-width: 3px; }
 @keyframes fadeIn { to { opacity: 1; } }
+.g0-pill, .g0-link { opacity: 0; animation: fadeIn .5s ease calc(var(--d) + .3s) forwards; transition: filter .25s, transform .25s var(--ease); }
+.g0-pill { fill: var(--c); stroke: rgba(255, 255, 255, .7); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+.g0-link { fill: none; stroke: var(--c); stroke-width: 3; stroke-dasharray: 3 4; stroke-linecap: round; }
+.ph-g0:hover .g0-pill, .ph-g0:focus-visible .g0-pill { transform: scale(1.12); filter: brightness(1.1); }
+.ph-g0:focus-visible .g0-pill { stroke: var(--acc-ink); stroke-width: 3; }
+.ring[data-active] .ph-g0:not(:hover):not(:focus) { opacity: .5; }
+.ring[data-active]:not([data-active="g0"]) .ph-g0 { opacity: .5; }
 .rc-title { fill: var(--acc-ink); font: 700 22px var(--serif); }
 .rc-sub { fill: var(--muted); font: 400 12.5px var(--sans); }
 .ring-orbit { transform-origin: 200px 200px; animation: spin 16s linear infinite; pointer-events: none; }
@@ -316,7 +324,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .ph-arc { stroke-dashoffset: 0; }
-  .ph-label { opacity: 1; }
+  .ph-label, .g0-pill, .g0-link { opacity: 1; }
 }
 
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
@@ -483,11 +491,13 @@ function selectSubtopic(slideEl, subId) {
 
 // ---------- anillo de la portada ----------
 const PHASES = [
-  { id: 'g1', name: 'Fase G1', from: 0,   to: 130, slide: 3, cls: 'ph-g1', text: 'La célula crece y evalúa si debe continuar.' },
-  { id: 's',  name: 'Fase S',  from: 130, to: 230, slide: 3, cls: 'ph-s',  text: 'Se replica el ADN: cada cromosoma se duplica.' },
-  { id: 'g2', name: 'Fase G2', from: 230, to: 310, slide: 3, cls: 'ph-g2', text: 'Revisión final antes de entrar en mitosis.' },
+  { id: 'g1', name: 'Fase G1', from: 0,   to: 130, slide: 3, sub: 'g1', cls: 'ph-g1', text: 'La célula crece y evalúa si debe continuar.' },
+  { id: 's',  name: 'Fase S',  from: 130, to: 230, slide: 3, sub: 's', cls: 'ph-s',  text: 'Se replica el ADN: cada cromosoma se duplica.' },
+  { id: 'g2', name: 'Fase G2', from: 230, to: 310, slide: 3, sub: 'g2', cls: 'ph-g2', text: 'Revisión final antes de entrar en mitosis.' },
   { id: 'm',  name: 'Mitosis', from: 310, to: 360, slide: 4, cls: 'ph-m',  text: 'Profase, metafase, anafase, telofase y citocinesis.' }
 ];
+// G0 no es un arco: sale del ciclo desde G1
+const G0_PHASE = { id: 'g0', name: 'Fase G0', slide: 2, sub: 'g0', cls: 'ph-g0', text: 'Reposo: la célula sale del ciclo y puede volver.' };
 
 function buildRing() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -522,11 +532,21 @@ function buildRing() {
     return out;
   };
 
+  const hook = (g, p) => {
+    const url = '#slide-' + p.slide + (p.sub ? '-' + p.sub : '');
+    const on = () => { const [a, b] = wrap(p.text); setCenter([p.name, a, b]); svg.dataset.active = p.id; };
+    const off = () => { setCenter(DEFAULT); delete svg.dataset.active; };
+    g.addEventListener('mouseenter', on); g.addEventListener('focus', on);
+    g.addEventListener('mouseleave', off); g.addEventListener('blur', off);
+    g.addEventListener('click', () => { location.hash = url; });
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = url; } });
+  };
+
   PHASES.forEach((p, i) => {
     const a0 = p.from + GAP / 2, a1 = p.to - GAP / 2;
     const [x0, y0] = pt(R, a0), [x1, y1] = pt(R, a1);
     const large = (a1 - a0) > 180 ? 1 : 0;
-    const g = mk('g', { class: 'ph ' + p.cls, tabindex: 0, role: 'link', 'aria-label': p.name + '. ' + p.text, 'data-slide': p.slide });
+    const g = mk('g', { class: 'ph ' + p.cls, tabindex: 0, role: 'link', 'aria-label': p.name + '. ' + p.text, 'data-slide': p.slide, 'data-phase': p.id });
     g.style.setProperty('--d', (0.25 + i * 0.22) + 's');
     const d = `M ${x0} ${y0} A ${R} ${R} 0 ${large} 1 ${x1} ${y1}`;
     g.append(mk('path', { d, class: 'ph-arc', pathLength: 1 }));
@@ -534,14 +554,24 @@ function buildRing() {
     const lab = mk('text', { x: lx, y: ly, class: 'ph-label', 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
     lab.textContent = p.id === 'm' ? 'M' : p.name.replace('Fase ', '');
     g.append(lab);
-    const on = () => { const [a, b] = wrap(p.text); setCenter([p.name, a, b]); svg.dataset.active = p.id; };
-    const off = () => { setCenter(DEFAULT); delete svg.dataset.active; };
-    g.addEventListener('mouseenter', on); g.addEventListener('focus', on);
-    g.addEventListener('mouseleave', off); g.addEventListener('blur', off);
-    g.addEventListener('click', () => { location.hash = '#slide-' + p.slide; });
-    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = '#slide-' + p.slide; } });
+    hook(g, p);
     svg.append(g);
   });
+
+  // G0: cápsula fuera del anillo, unida a G1
+  {
+    const p = G0_PHASE, ang = 52;
+    const [ax, ay] = pt(R + 30, ang), [bx, by] = pt(R + 50, ang), [cx, cy] = pt(R + 66, ang);
+    const g = mk('g', { class: 'ph ' + p.cls, tabindex: 0, role: 'link', 'aria-label': p.name + '. ' + p.text, 'data-slide': p.slide, 'data-phase': p.id });
+    g.style.setProperty('--d', (0.25 + PHASES.length * 0.22) + 's');
+    g.append(mk('path', { d: `M ${ax} ${ay} L ${bx} ${by}`, class: 'g0-link' }));
+    g.append(mk('rect', { x: cx - 24, y: cy - 14, width: 48, height: 28, rx: 14, class: 'g0-pill' }));
+    const lab = mk('text', { x: cx, y: cy, class: 'ph-label', 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
+    lab.textContent = 'G0';
+    g.append(lab);
+    hook(g, p);
+    svg.append(g);
+  }
 
   setCenter(DEFAULT);
   svg.append(center);
@@ -552,7 +582,7 @@ function buildRing() {
   return svg;
 }
 
-function renderSlide(slide, index) {
+function renderSlide(slide, index, subId) {
   const root = el('section', 'slide slide--' + slide.type);
   root.dataset.id = slide.id;
 
@@ -642,7 +672,7 @@ function renderSlide(slide, index) {
     root.append(side, panel);
   }
   stagger(root);
-  selectSubtopic(root, slide.subtopics[0].id);
+  selectSubtopic(root, (slide.subtopics.find(t => t.id === subId) || slide.subtopics[0]).id);
   return root;
 }
 
@@ -663,16 +693,20 @@ function renderSlide(slide, index) {
     try { localStorage.setItem('theme', root.dataset.theme); } catch (e) {}
   });
 
-  function parse(hash) {
-    const m = /^#slide-(\d+)$/.exec(hash);
+  // '#slide-3' -> {n:3, sub:null}; '#slide-3-g2' -> {n:3, sub:'g2'}; inválido -> portada
+  function parseHash(hash) {
+    const m = /^#slide-(\d+)(?:-([a-z0-9-]+))?$/.exec(hash);
     const n = m ? Number(m[1]) : 0;
-    return n >= 0 && n <= last ? n : 0;
+    if (!m || n < 0 || n > last) return { n: 0, sub: null };
+    return { n, sub: m[2] || null };
   }
+  const parse = hash => parseHash(hash).n;
 
   function show() {
-    const n = parse(location.hash);
-    if (location.hash !== '#slide-' + n) history.replaceState(null, '', '#slide-' + n);
-    const el = renderSlide(SLIDES[n], n);
+    const { n, sub } = parseHash(location.hash);
+    const valid = /^#slide-(\d+)(-[a-z0-9-]+)?$/.exec(location.hash);
+    if (!valid || Number(valid[1]) !== n) history.replaceState(null, '', '#slide-' + n);
+    const el = renderSlide(SLIDES[n], n, sub);
     el.classList.add(n >= current ? 'dir-next' : 'dir-prev');
     deck.replaceChildren(el);
     current = n;
