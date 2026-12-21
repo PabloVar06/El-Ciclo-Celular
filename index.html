@@ -176,7 +176,6 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ============ índice ============ */
-.slide--index { grid-template-rows: auto minmax(0, 1fr); }
 .toc { list-style: none; margin: 0; padding: 4px 4px 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; grid-auto-rows: minmax(84px, 120px); align-content: start; overflow-y: auto; min-height: 0; }
 .toc li { animation: pop .55s var(--ease) both; animation-delay: calc(var(--i) * 60ms + 200ms); }
 .toc a {
@@ -297,6 +296,20 @@ body {
 .side .slide-img figcaption { flex: none; }
 .slide--no-concept > .panel { grid-area: panel; align-self: start; max-height: 100%; }
 
+/* ============ glosario: términos subrayados ============ */
+button.term {
+  font: inherit; color: var(--acc-ink); background: none; border: 0; padding: 0 1px; cursor: pointer;
+  border-bottom: 2px dotted var(--acc); border-radius: 2px; transition: background .2s;
+}
+button.term:hover, button.term[aria-expanded="true"] { background: var(--acc-soft); }
+#term-pop {
+  position: fixed; z-index: 60; width: min(320px, calc(100vw - 16px)); background: var(--card-solid); color: var(--ink);
+  border: 1px solid var(--line); border-top: 5px solid var(--acc); border-radius: 12px; padding: 10px 14px;
+  box-shadow: var(--shadow); animation: pop .2s var(--ease);
+}
+#term-pop p { margin: 4px 0 0; font-size: .95rem; }
+.term-pop-title { font-family: var(--serif); color: var(--acc-ink); font-size: 1.05rem; }
+
 /* ============ lightbox ============ */
 #lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 28px; background: rgba(6, 18, 12, .82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transition: opacity .2s; cursor: zoom-out; }
 #lightbox[hidden] { display: none; }
@@ -359,6 +372,19 @@ const IMG={'checkpoints':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABZoAAALc
 // Contenido de la presentación (texto tomado del documento de clase).
 // Slide = { id, type, title, concept?, image?, subtopics? }
 // Subtopic = { id, label, html, image? }
+// Glosario: una sola fuente para la tabla y para los términos subrayados en los textos.
+// re = patrón (texto fuente de RegExp) con que se reconoce el término.
+const GLOSSARY = [
+  { key: 'adn', label: 'ADN', re: '\\bADN\\b', def: 'Ácido desoxirribonucleico; molécula que almacena la información genética.' },
+  { key: 'cromatidas', label: 'Cromátidas hermanas', re: '[Cc]romátidas? hermanas?', def: 'Copias idénticas de un cromosoma duplicado, unidas hasta la anafase.' },
+  { key: 'cinetocoro', label: 'Cinetocoro', re: '[Cc]inetocoros?', def: 'Estructura proteica del cromosoma donde se unen los microtúbulos del huso.' },
+  { key: 'cdk', label: 'CDK', re: '\\bCDKs?\\b', def: 'Quinasa dependiente de ciclina; fosforila proteínas reguladoras.' },
+  { key: 'cki', label: 'CKI', re: '\\bCKIs?\\b', def: 'Inhibidor de CDK; reduce la actividad de complejos ciclina–CDK.' },
+  { key: 'mpf', label: 'MPF', re: '\\bMPF\\b', def: 'Complejo ciclina B–CDK1 que promueve la entrada en mitosis.' },
+  { key: 'aneuploidia', label: 'Aneuploidía', re: '[Aa]neuploidía', def: 'Número anormal de cromosomas en una célula.' },
+  { key: 'apoptosis', label: 'Apoptosis', re: '[Aa]poptosis', def: 'Proceso regulado de muerte celular.' }
+];
+
 const SLIDES = [
   {
     id: 'portada', type: 'cover', title: 'El ciclo celular',
@@ -442,7 +468,7 @@ const SLIDES = [
 
   {
     id: 'glosario', type: 'glossary', title: '7. Glosario breve',
-    html: '<table><thead><tr><th>Término</th><th>Definición</th></tr></thead><tbody><tr><td>ADN</td><td>Ácido desoxirribonucleico; molécula que almacena la información genética.</td></tr><tr><td>Cromátidas hermanas</td><td>Copias idénticas de un cromosoma duplicado, unidas hasta la anafase.</td></tr><tr><td>Cinetocoro</td><td>Estructura proteica del cromosoma donde se unen los microtúbulos del huso.</td></tr><tr><td>CDK</td><td>Quinasa dependiente de ciclina; fosforila proteínas reguladoras.</td></tr><tr><td>CKI</td><td>Inhibidor de CDK; reduce la actividad de complejos ciclina–CDK.</td></tr><tr><td>MPF</td><td>Complejo ciclina B–CDK1 que promueve la entrada en mitosis.</td></tr><tr><td>Aneuploidía</td><td>Número anormal de cromosomas en una célula.</td></tr><tr><td>Apoptosis</td><td>Proceso regulado de muerte celular.</td></tr></tbody></table>'
+    html: '<table><thead><tr><th>Término</th><th>Definición</th></tr></thead><tbody>' + GLOSSARY.map(g => '<tr><td>' + g.label + '</td><td>' + g.def + '</td></tr>').join('') + '</tbody></table>'
   },
 
   {
@@ -497,6 +523,82 @@ function tocProgress(s) {
 }
 </script>
 <script>
+// Términos del glosario subrayados en el texto + ventana con su definición.
+const TERM_SKIP = 'a, button, th, h1, h2, h3, .term';
+let termPopFor = null;
+
+// Subraya la primera aparición de cada término dentro de root, trabajando sobre nodos de texto.
+function highlightTerms(root) {
+  const re0 = GLOSSARY.map(g => '(' + g.re + ')').join('|');
+  const done = new Set();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!node.parentElement || node.parentElement.closest(TERM_SKIP)) continue;
+    const re = new RegExp(re0, 'g');
+    const text = node.nodeValue;
+    let last = 0, m, frag = null;
+    while ((m = re.exec(text))) {
+      const g = GLOSSARY[m.slice(1).findIndex(x => x !== undefined)];
+      if (done.has(g.key)) continue;
+      done.add(g.key);
+      frag = frag || document.createDocumentFragment();
+      frag.append(text.slice(last, m.index));
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'term';
+      b.dataset.term = g.key;
+      b.setAttribute('aria-haspopup', 'dialog');
+      b.textContent = m[0];
+      frag.append(b);
+      last = m.index + m[0].length;
+    }
+    if (frag) { frag.append(text.slice(last)); node.replaceWith(frag); }
+  }
+}
+
+function closeTermPopover(restoreFocus) {
+  const pop = document.getElementById('term-pop');
+  if (pop) pop.remove();
+  if (termPopFor) {
+    termPopFor.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && document.contains(termPopFor)) termPopFor.focus();
+  }
+  termPopFor = null;
+}
+
+function openTermPopover(btn) {
+  closeTermPopover(false);
+  const g = GLOSSARY.find(x => x.key === btn.dataset.term);
+  const pop = document.createElement('div');
+  pop.id = 'term-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', g.label);
+  pop.innerHTML = '<strong class="term-pop-title"></strong><p></p>';
+  pop.querySelector('strong').textContent = g.label;
+  pop.querySelector('p').textContent = g.def;
+  document.body.append(pop);
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+  let top = r.bottom + 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  termPopFor = btn;
+}
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('button.term');
+  if (btn) { if (termPopFor === btn) closeTermPopover(false); else openTermPopover(btn); }
+  else if (!e.target.closest('#term-pop')) closeTermPopover(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('term-pop')) closeTermPopover(true);
+});
+</script>
+<script>
 // renderSlide(slide, index) -> HTMLElement
 function el(tag, cls, html) {
   const e = document.createElement(tag);
@@ -538,8 +640,10 @@ function selectSubtopic(slideEl, subId) {
     if (on) b.classList.add('is-seen');
   });
   if (window.updateReviewed) window.updateReviewed();
+  closeTermPopover(false);
   const panel = slideEl.querySelector('.panel');
   panel.innerHTML = sub.html;
+  highlightTerms(panel);
   panel.scrollTop = 0;
   stagger(panel);
   // reinicia la animación del panel
@@ -739,6 +843,7 @@ function renderSlide(slide, index, subId) {
     const right = el('div', 'right');
     const aside = el('aside', 'concept', '<h3>Concepto</h3>');
     aside.append(el('p', '', slide.concept));
+    highlightTerms(aside);
     right.append(aside);
     if (slide.image) right.append(renderFigure(slide.image));
     root.append(left, right);
@@ -784,6 +889,7 @@ function renderSlide(slide, index, subId) {
     const { n, sub } = parseHash(location.hash);
     const valid = /^#slide-(\d+)(-[a-z0-9-]+)?$/.exec(location.hash);
     if (!valid || Number(valid[1]) !== n) history.replaceState(null, '', '#slide-' + n);
+    closeTermPopover(false);
     Progress.markSlide(SLIDES[n].id);
     const el = renderSlide(SLIDES[n], n, sub);
     el.classList.add(n >= current ? 'dir-next' : 'dir-prev');
