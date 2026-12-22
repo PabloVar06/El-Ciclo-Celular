@@ -304,7 +304,7 @@ for (const [h, n, cap] of figs) {
     await expect(f).toHaveCount(n);
     await expect(f.first().locator('figcaption')).toContainText(cap);
     await expect(f.first().locator('img')).toBeVisible();
-    expect(await f.first().locator('img').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect.poll(() => f.first().locator('img').evaluate(i => i.complete && i.naturalWidth > 0), { timeout: 5000 }).toBe(true);
   });
 }
 
@@ -373,4 +373,13 @@ test('el glosario incluye APC/C y securina–separasa y se subrayan en el texto'
 test('la bibliografía incluye las diapositivas de clase', async ({ page }) => {
   await open(page, '#slide-8');
   await expect(page.locator('.panel')).toContainText('Contreras');
+});
+
+// ---------- 5. Portada: presentadoras ----------
+test('la portada muestra los nombres de quienes presentan en lugar de la frase anterior', async ({ page }) => {
+  await open(page, '#slide-0');
+  const sub = page.locator('.cover-sub');
+  await expect(sub).toContainText('Daniela Elizabeth López Barahona');
+  await expect(sub).toContainText('Tiffany Monserrath Masaquiza Muyulema');
+  await expect(page.locator('.slide--cover')).not.toContainText('Material organizado');
 });
